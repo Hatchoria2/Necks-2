@@ -14,9 +14,11 @@ function setAccountButtons({ registered = false, busy = false } = {}) {
   const register = document.getElementById('register-player');
   const login = document.getElementById('login-player');
   const logout = document.getElementById('logout-player');
+  const resend = document.getElementById('resend-confirmation');
   if (register) register.disabled = busy || registered;
   if (login) login.disabled = busy || registered;
   if (logout) logout.disabled = busy || !registered;
+  if (resend) resend.disabled = busy || registered;
 }
 function getAccountInputs() {
   const name = document.getElementById('account-name').value.trim();
@@ -68,7 +70,10 @@ async function registerRankingPlayer() {
   try {
     const { name, email, password } = getAccountInputs();
     const { data, error } = await rankingClient.auth.signUp({
-      email, password, options: { data: { account_name: name } }
+      email, password, options: {
+        data: { account_name: name },
+        emailRedirectTo: window.location.origin + window.location.pathname
+      }
     });
     if (error) throw error;
     if (data.session) {
@@ -82,6 +87,32 @@ async function registerRankingPlayer() {
     setAccountStatus('登録できませんでした：' + (e.message || '入力内容を確認してください'));
     setAccountButtons({ registered: rankingPlayerRegistered });
   } finally { rankingRequestInProgress = false; }
+}
+async function resendSignupConfirmation() {
+  if (rankingRequestInProgress || !rankingClient) return;
+  const email = document.getElementById('account-email').value.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setAccountStatus('確認メールを再送信するメールアドレスを入力してください。');
+    return;
+  }
+  rankingRequestInProgress = true;
+  setAccountButtons({ busy: true });
+  setAccountStatus('確認メールを再送信しています…');
+  try {
+    const { error } = await rankingClient.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) throw error;
+    setAccountStatus('確認メールを再送信しました。最新のメールを開き、リンクを一度だけクリックしてください。迷惑メールフォルダも確認してください。');
+  } catch (e) {
+    console.error('Confirmation resend failed:', e);
+    setAccountStatus('再送信できませんでした：' + (e.message || 'メールアドレスとSupabaseの認証設定を確認してください。'));
+  } finally {
+    rankingRequestInProgress = false;
+    setAccountButtons({ registered: rankingPlayerRegistered });
+  }
 }
 async function loginRankingPlayer() {
   if (rankingRequestInProgress || !rankingClient) return;
@@ -141,7 +172,10 @@ async function loadRanking() {
       const label = document.createElement('span');
       label.textContent = `${i + 1}位　${row.account_name || 'プレイヤー'}${row.is_me ? '（あなた）' : ''}　`;
       const count = document.createElement('span'); count.className = 'ranking-count';
-      count.textContent = `${row.score_points}点 ／ ${row.correct_count}問正解`;
+      // 旧SQL関数が score_points を返さない場合も、1問=1点として正しく表示する
+      const correctCount = Number(row.correct_count ?? row.correct_answers ?? 0);
+      const scorePoints = Number(row.score_points ?? row.points ?? correctCount);
+      count.textContent = `${scorePoints}点 ／ ${correctCount}問正解`;
       li.append(label, count); list.appendChild(li);
     });
   } catch (e) {
@@ -1221,6 +1255,7 @@ function applySeason() {
 
 document.getElementById('register-player').addEventListener('click', registerRankingPlayer);
 document.getElementById('login-player').addEventListener('click', loginRankingPlayer);
+document.getElementById('resend-confirmation').addEventListener('click', resendSignupConfirmation);
 document.getElementById('logout-player').addEventListener('click', logoutRankingPlayer);
 document.getElementById('refresh-ranking').addEventListener('click', loadRanking);
 void initRanking();
