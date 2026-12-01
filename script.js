@@ -1255,7 +1255,7 @@ function applySeason() {
 
 document.getElementById('register-player').addEventListener('click', registerRankingPlayer);
 document.getElementById('login-player').addEventListener('click', loginRankingPlayer);
-document.getElementById('resend-confirmation').addEventListener('click', resendSignupConfirmation);
+document.getElementById('resend-confirmation')?.addEventListener('click', resendSignupConfirmation);
 document.getElementById('logout-player').addEventListener('click', logoutRankingPlayer);
 document.getElementById('refresh-ranking').addEventListener('click', loadRanking);
 void initRanking();
