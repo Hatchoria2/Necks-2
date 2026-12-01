@@ -922,6 +922,7 @@ let answered = 0;
 let selected = null;
 let currentMode = 'choice';
 let locked = false;
+let nextClickLocked = false;
 
 const normalize = s =>
   s.normalize('NFKC')
@@ -1167,12 +1168,23 @@ function reveal() {
 }
 
 function next() {
+  // 二重クリック・二重イベントを防止
+  if (nextClickLocked) return;
+
+  nextClickLocked = true;
+
+  setTimeout(() => {
+    nextClickLocked = false;
+  }, 300);
+
   if (index >= deck.length) {
     start();
     return;
   }
 
+  // 必ず1問だけ進める
   index++;
+
   updateStats();
   showQuestion();
 }
