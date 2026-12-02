@@ -18,6 +18,7 @@
     <p>小倉百人一首・全100首</p>
     <p class="home-description">上の句を読んで、下の句を思い出そう。</p>
     <button id="go-select" class="primary large-button">ゲームを始める<span aria-hidden="true">→</span></button>
+    <button id="go-online" class="secondary large-button">オンライン対戦 <span aria-hidden="true">⚔</span></button>
   </div>
   <section class="home-card ranking-card" aria-labelledby="ranking-title">
     <p id="ranking-title">週間得点ランキング</p>
@@ -61,5 +62,85 @@
   <section class="quiz panel"><div class="quiz-top"><span id="badge" class="badge">第1首</span><span id="mode-badge" class="mode-badge">4択問題</span></div><div class="verse-label">上の句</div><div id="kami" class="kami">設定を選んでスタートしてください</div><div id="author" class="author"></div><div id="answer-area" class="answer-area"></div><div id="feedback" class="feedback" aria-live="polite"></div><div class="actions"><button id="check" class="primary" disabled>答え合わせ</button><button id="reveal" class="secondary" disabled>正解を見る</button><button id="next" class="secondary" disabled>次の問題 →</button></div></section>
   <button class="secondary full-button return-home" data-screen="home-screen">ホームへ戻る</button>
 </section>
+
+<section id="online-screen" class="screen hidden">
+  <header class="page-heading">
+    <button class="back-link" data-screen="home-screen">← ホーム</button>
+    <p class="eyebrow">ONLINE MATCH</p><h1>オンライン対戦</h1>
+    <p class="subtitle">友達とルームコードで対戦、またはランダムマッチング。</p>
+  </header>
+  <section class="panel online-panel">
+    <div class="field">
+      <label for="match-question-count">出題数</label>
+      <select id="match-question-count">
+        <option value="10">10首</option><option value="20" selected>20首</option>
+        <option value="30">30首</option><option value="40">40首</option>
+        <option value="50">50首</option><option value="60">60首</option>
+        <option value="70">70首</option><option value="80">80首</option>
+        <option value="90">90首</option><option value="100">100首</option>
+      </select>
+    </div>
+    <button id="create-match-room" class="primary full-button">ルームを作成</button>
+    <div class="field">
+      <label for="match-room-code">友達のルームコード</label>
+      <input id="match-room-code" maxlength="6" placeholder="6桁のコード" autocomplete="off">
+    </div>
+    <button id="join-match-room" class="secondary full-button">コードで参加</button>
+    <div class="online-divider"><span>または</span></div>
+    <button id="random-match" class="primary full-button">ランダムマッチング</button>
+    <p id="online-status" class="ranking-status" aria-live="polite">オンライン対戦にはログインが必要です。</p>
+  </section>
+</section>
+
+<section id="match-room-screen" class="screen hidden">
+  <header class="page-heading">
+    <button id="leave-match-room" class="back-link">← 対戦メニュー</button>
+    <p class="eyebrow">MATCH ROOM</p><h1>対戦ルーム</h1>
+  </header>
+  <section class="panel online-panel">
+    <p class="home-description">ルームコード（友達に共有してください）</p>
+    <div class="room-code-display" id="match-room-code-display">------</div>
+    <button id="copy-match-code" class="secondary full-button">コードをコピー</button>
+    <h2>参加プレイヤー</h2>
+    <ol id="match-player-list" class="ranking-list"></ol>
+    <p id="match-room-status" class="ranking-status" aria-live="polite">参加者を待っています。</p>
+    <button id="start-online-match" class="primary full-button hidden">対戦開始</button>
+    <button id="cancel-random-match" class="secondary full-button hidden">マッチングを終了</button>
+  </section>
+</section>
+
+<section id="match-game-screen" class="screen hidden">
+  <header class="page-heading">
+    <p class="eyebrow">LIVE MATCH</p><h1>オンライン対戦</h1>
+  </header>
+  <section class="stats">
+    <div class="stat"><span>問題</span><strong id="match-progress">1 / 20</strong></div>
+    <div class="stat"><span>あなたの正解</span><strong id="match-my-score">0</strong></div>
+    <div class="stat"><span>参加人数</span><strong id="match-player-count">2</strong></div>
+  </section>
+  <section class="quiz panel">
+    <div class="verse-label">上の句</div>
+    <div id="match-kami" class="kami">対戦開始を待っています</div>
+    <div id="match-author" class="author"></div>
+    <div class="field">
+      <label for="match-answer">下の句をひらがなで入力</label>
+      <input id="match-answer" placeholder="下の句を入力" autocomplete="off">
+    </div>
+    <button id="submit-match-answer" class="primary full-button">回答する</button>
+    <p id="match-feedback" class="feedback" aria-live="polite"></p>
+    <h2>現在の順位</h2>
+    <ol id="match-live-ranking" class="ranking-list"></ol>
+  </section>
+</section>
+
+<section id="match-result-screen" class="screen hidden">
+  <header class="page-heading"><p class="eyebrow">MATCH RESULT</p><h1>対戦結果</h1></header>
+  <section class="panel online-panel">
+    <h2>最終順位</h2>
+    <ol id="match-final-ranking" class="ranking-list"></ol>
+    <button class="primary full-button" data-screen="home-screen">ホームへ戻る</button>
+  </section>
+</section>
+
 <footer>©️Hatchoria</footer>
 </main><script src="script.js"></script></body></html>

@@ -186,7 +186,7 @@ async function loadRanking() {
 }
 
 const POEMS = [
-    {
+  {
     "n": 1,
     "kami": "秋の田の かりほの庵の 苫をあらみ",
     "shimo": "わがころもでは つゆにぬれつつ",
@@ -518,7 +518,7 @@ const POEMS = [
   {
     "n": 48,
     "kami": "風をいたみ 岩うつ波の おのれのみ",
-        "shimo": "くだけてものを おもうころかな",
+    "shimo": "くだけてものを おもうころかな",
     "author": "源重之",
     "color": "桃"
   },
@@ -922,7 +922,6 @@ let answered = 0;
 let selected = null;
 let currentMode = 'choice';
 let locked = false;
-let nextClickLocked = false;
 
 const normalize = s =>
   s.normalize('NFKC')
@@ -1017,7 +1016,6 @@ function showQuestion() {
   $('reveal').disabled = false;
   $('next').disabled = true;
   $('next').textContent = '次の問題 →';
-  $('next').onclick = next;
 
   if (currentMode === 'typing') {
     const row = document.createElement('div');
@@ -1167,28 +1165,27 @@ function reveal() {
   $('next').disabled = false;
 }
 
+let nextClickLocked = false;
 function next() {
-  // 二重クリック・二重イベントを防止
   if (nextClickLocked) return;
-
   nextClickLocked = true;
-
-  setTimeout(() => {
-    nextClickLocked = false;
-  }, 300);
+  setTimeout(() => { nextClickLocked = false; }, 300);
 
   if (index >= deck.length) {
     start();
     return;
   }
-
-  // 必ず1問だけ進める
   index++;
-
   updateStats();
   showQuestion();
 }
 
+$('start').addEventListener('click', start);
+$('check').addEventListener('click', () =>
+  currentMode === 'typing' ? checkTyped() : check()
+);
+$('reveal').addEventListener('click', reveal);
+$('next').addEventListener('click', next);
 
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(screen => {
@@ -1197,6 +1194,13 @@ function showScreen(id) {
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+$('go-select').addEventListener('click', () => showScreen('select-screen'));
+
+document.querySelectorAll('[data-screen]').forEach(button => {
+  button.addEventListener('click', () => showScreen(button.dataset.screen));
+});
+
 // 実際の端末の日付から季節を決定
 // 春3〜5月、夏6〜8月、秋9〜11月、冬12〜2月
 function applySeason() {
@@ -1243,18 +1247,29 @@ function applySeason() {
 
   document.body.dataset.season = season;
 
-  // 季節表示用の要素が一部なくても、ゲーム・ログインの初期化を妨げない。
-  const seasonLabel = $('season-label');
-  const seasonMessage = $('season-message');
-  const seasonFoot = $('season-foot');
-  const seasonSymbol = $('season-symbol');
-  const seasonArt = $('season-art');
-  if (seasonLabel) seasonLabel.textContent = t.label;
-  if (seasonMessage) seasonMessage.textContent = t.message;
-  if (seasonFoot) seasonFoot.textContent = t.foot;
-  if (seasonSymbol) seasonSymbol.textContent = t.symbol;
-  if (seasonArt) seasonArt.innerHTML = t.art.map(x => `<span>${x}</span>`).join('');
+  $('season-label').textContent = t.label;
+  $('season-message').textContent = t.message;
+  $('season-foot').textContent = t.foot;
+  $('season-symbol').textContent = t.symbol;
+
+  $('season-art').innerHTML =
+    t.art.map(x => `<span>${x}</span>`).join('');
 }
+
+document.getElementById('register-player').addEventListener('click', registerRankingPlayer);
+document.getElementById('login-player').addEventListener('click', loginRankingPlayer);
+document.getElementById('resend-confirmation')?.addEventListener('click', resendSignupConfirmation);
+document.getElementById('logout-player').addEventListener('click', logoutRankingPlayer);
+document.getElementById('refresh-ranking').addEventListener('click', loadRanking);
+void initRanking();
+
+// ランキング画面が見えている間だけ、15秒ごとに最新順位を取得する。
+setInterval(() => {
+  const rankingCard = document.querySelector('.ranking-card');
+  if (!document.hidden && rankingCard && rankingCard.getClientRects().length > 0) {
+    void loadRanking();
+  }
+}, 15000);
 
 function updateRankingPeriod() {
   const el = document.getElementById('ranking-period');
@@ -1262,57 +1277,230 @@ function updateRankingPeriod() {
   const now = new Date();
   const jst = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
   const day = (jst.getDay() + 6) % 7;
-  const monday = new Date(jst);
-  monday.setDate(jst.getDate() - day);
-  monday.setHours(0, 0, 0, 0);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  const fmt = d => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  const monday = new Date(jst); monday.setDate(jst.getDate() - day); monday.setHours(0,0,0,0);
+  const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+  const fmt = d => `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
   el.textContent = `集計期間：${fmt(monday)} ～ ${fmt(sunday)}（日本時間）`;
 }
+updateRankingPeriod();
+applySeason();
 
-// HTMLの読み込み完了後にイベントを登録する。存在しないボタンがあっても、
-// そのボタン以外のゲーム・ログイン・Supabase初期化は継続する。
-function initializeNecksApp() {
-  const bindClick = (id, handler) => {
-    const element = document.getElementById(id);
-    if (element) element.addEventListener('click', handler);
-    else console.warn(`ボタン #${id} がHTMLに見つかりません。`);
-  };
 
-  bindClick('start', start);
-  bindClick('check', () => currentMode === 'typing' ? checkTyped() : check());
-  bindClick('reveal', reveal);
-  bindClick('next', next);
-  bindClick('go-select', () => showScreen('select-screen'));
+// ===============================
+// Supabase オンライン対戦
+// ===============================
+let activeMatchRoom = null;
+let activeMatchRole = null;
+let matchRealtimeChannel = null;
+let matchRefreshTimer = null;
+let matchSubmitting = false;
+let matchLastQuestionIndex = -1;
 
-  document.querySelectorAll('[data-screen]').forEach(button => {
-    button.addEventListener('click', () => showScreen(button.dataset.screen));
+function matchStatus(message) {
+  const el = document.getElementById('online-status');
+  if (el) el.textContent = message;
+  const roomStatus = document.getElementById('match-room-status');
+  if (roomStatus && document.getElementById('match-room-screen')?.classList.contains('hidden') === false) {
+    roomStatus.textContent = message;
+  }
+}
+function matchNormalize(value) {
+  return String(value || '').toLowerCase().replace(/[ 　\t\r\n]/g, '').trim();
+}
+function makeMatchQuestions(count) {
+  const source = [...POEMS];
+  for (let i = source.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [source[i], source[j]] = [source[j], source[i]];
+  }
+  return source.slice(0, count).map(p => ({
+    n: p.n, kami: p.kami, shimo: p.shimo, author: p.author, color: p.color
+  }));
+}
+async function requireMatchLogin() {
+  if (!rankingClient) throw new Error('Supabaseに接続できていません。ページを再読み込みしてください。');
+  const { data: { user }, error } = await rankingClient.auth.getUser();
+  if (error) throw error;
+  if (!user) throw new Error('先にホーム画面でSupabaseアカウントにログインしてください。');
+  return user;
+}
+function currentMatchName(user) {
+  return user?.user_metadata?.account_name || window.rankingSavedAccountName || 'プレイヤー';
+}
+async function openMatchRoom(roomId, roomCode, role, queueMode = false) {
+  activeMatchRoom = { id: roomId, code: roomCode };
+  activeMatchRole = role;
+  document.getElementById('match-room-code-display').textContent = roomCode;
+  document.getElementById('cancel-random-match').classList.toggle('hidden', !queueMode);
+  document.getElementById('start-online-match').classList.toggle('hidden', role !== 'host');
+  showScreen('match-room-screen');
+  await refreshMatchRoom();
+  if (matchRealtimeChannel) await rankingClient.removeChannel(matchRealtimeChannel);
+  matchRealtimeChannel = rankingClient.channel('match-room-' + roomId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'match_rooms', filter: 'id=eq.' + roomId }, () => { void refreshMatchRoom(); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'match_players', filter: 'room_id=eq.' + roomId }, () => { void refreshMatchRoom(); })
+    .subscribe();
+  if (matchRefreshTimer) clearInterval(matchRefreshTimer);
+  matchRefreshTimer = setInterval(() => { if (activeMatchRoom) void refreshMatchRoom(); }, 2500);
+}
+async function createOnlineRoom() {
+  try {
+    const user = await requireMatchLogin();
+    const count = Number(document.getElementById('match-question-count').value);
+    const questions = makeMatchQuestions(count);
+    matchStatus('ルームを作成しています…');
+    const { data, error } = await rankingClient.rpc('create_match_room', {
+      p_question_count: count, p_questions: questions, p_display_name: currentMatchName(user)
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    await openMatchRoom(row.room_id, row.room_code, 'host');
+  } catch (e) { matchStatus('作成できませんでした：' + e.message); }
+}
+async function joinOnlineRoom() {
+  try {
+    const user = await requireMatchLogin();
+    const code = document.getElementById('match-room-code').value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error('6桁のルームコードを入力してください。');
+    matchStatus('ルームに参加しています…');
+    const { data, error } = await rankingClient.rpc('join_match_room', {
+      p_room_code: code, p_display_name: currentMatchName(user)
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    await openMatchRoom(row.room_id, row.room_code, 'guest');
+  } catch (e) { matchStatus('参加できませんでした：' + e.message); }
+}
+async function findRandomOnlineMatch() {
+  try {
+    const user = await requireMatchLogin();
+    const count = Number(document.getElementById('match-question-count').value);
+    matchStatus('対戦相手を探しています…');
+    const { data, error } = await rankingClient.rpc('find_random_match', {
+      p_question_count: count, p_questions: makeMatchQuestions(count), p_display_name: currentMatchName(user)
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    await openMatchRoom(row.room_id, row.room_code, row.is_host ? 'host' : 'guest', true);
+  } catch (e) { matchStatus('マッチングできませんでした：' + e.message); }
+}
+async function refreshMatchRoom() {
+  if (!activeMatchRoom || !rankingClient) return;
+  const { data: room, error } = await rankingClient.from('match_rooms').select('*').eq('id', activeMatchRoom.id).maybeSingle();
+  if (error) { console.error(error); return; }
+  if (!room) return;
+  const { data: players, error: playerError } = await rankingClient.from('match_players')
+    .select('user_id,display_name,score,joined_at').eq('room_id', room.id).order('joined_at');
+  if (playerError) { console.error(playerError); return; }
+  const list = document.getElementById('match-player-list');
+  list.innerHTML = '';
+  players.forEach(p => {
+    const li = document.createElement('li');
+    li.textContent = p.display_name + ' — ' + p.score + '点';
+    list.appendChild(li);
   });
-
-  bindClick('register-player', registerRankingPlayer);
-  bindClick('login-player', loginRankingPlayer);
-  bindClick('resend-confirmation', resendSignupConfirmation);
-  bindClick('logout-player', logoutRankingPlayer);
-  bindClick('refresh-ranking', loadRanking);
-
-  // 確認メール再送信ボタンの有無にかかわらず認証を初期化する。
-  void initRanking();
-
-  // ランキング画面が見えている間だけ、15秒ごとに最新順位を取得する。
-  setInterval(() => {
-    const rankingCard = document.querySelector('.ranking-card');
-    if (!document.hidden && rankingCard && rankingCard.getClientRects().length > 0) {
-      void loadRanking();
+  document.getElementById('match-room-code-display').textContent = room.room_code;
+  document.getElementById('match-room-status').textContent =
+    room.status === 'waiting' ? `${players.length}人参加中。2〜8人で対戦できます。ホストが開始してください。` :
+    room.status === 'playing' ? '対戦中です。全員に同じ問題が表示されます。' : '対戦が終了しました。';
+  document.getElementById('start-online-match').disabled = players.length < 2;
+  if (room.status === 'playing') {
+    if (!document.getElementById('match-game-screen').classList.contains('hidden')) {
+      await renderOnlineQuestion(room, players);
+    } else {
+      showScreen('match-game-screen');
+      await renderOnlineQuestion(room, players);
     }
-  }, 15000);
-
-  updateRankingPeriod();
-  applySeason();
+  } else if (room.status === 'finished') {
+    renderMatchRanking(players, 'match-final-ranking');
+    showScreen('match-result-screen');
+  }
 }
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initializeNecksApp, { once: true });
-} else {
-  initializeNecksApp();
+async function startOnlineMatch() {
+  if (!activeMatchRoom) return;
+  const { error } = await rankingClient.rpc('start_match', { p_room_id: activeMatchRoom.id });
+  if (error) { matchStatus('開始できません：' + error.message); return; }
+  await refreshMatchRoom();
 }
+async function renderOnlineQuestion(room, players) {
+  const idx = Number(room.current_index);
+  const q = room.questions?.[idx];
+  const userResult = await rankingClient.auth.getUser();
+  const uid = userResult.data?.user?.id;
+  const me = players.find(p => p.user_id === uid);
+  document.getElementById('match-progress').textContent = `${Math.min(idx + 1, room.question_count)} / ${room.question_count}`;
+  document.getElementById('match-my-score').textContent = me?.score ?? 0;
+  document.getElementById('match-player-count').textContent = players.length;
+  renderMatchRanking(players, 'match-live-ranking');
+  if (!q) return;
+  if (matchLastQuestionIndex !== idx) {
+    matchLastQuestionIndex = idx;
+    document.getElementById('match-kami').textContent = q.kami;
+    document.getElementById('match-author').textContent = q.author || '';
+    document.getElementById('match-answer').value = '';
+    document.getElementById('match-answer').disabled = false;
+    document.getElementById('submit-match-answer').disabled = false;
+    document.getElementById('match-feedback').textContent = `第${idx + 1}問。全員が回答すると次の問題へ進みます。`;
+  }
+}
+function renderMatchRanking(players, targetId) {
+  const list = document.getElementById(targetId);
+  if (!list) return;
+  list.innerHTML = '';
+  [...players].sort((a,b) => b.score - a.score || new Date(a.joined_at) - new Date(b.joined_at)).forEach((p,i) => {
+    const li = document.createElement('li');
+    li.textContent = `${i + 1}位　${p.display_name}　${p.score}点`;
+    list.appendChild(li);
+  });
+}
+async function submitOnlineAnswer() {
+  if (!activeMatchRoom || matchSubmitting) return;
+  const answer = document.getElementById('match-answer').value;
+  if (!answer.trim()) { document.getElementById('match-feedback').textContent = '下の句を入力してください。'; return; }
+  matchSubmitting = true;
+  document.getElementById('submit-match-answer').disabled = true;
+  document.getElementById('match-answer').disabled = true;
+  try {
+    const { data, error } = await rankingClient.rpc('submit_match_answer', {
+      p_room_id: activeMatchRoom.id, p_answer: answer
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    document.getElementById('match-feedback').textContent = row.is_correct
+      ? '正解！ +1点。ほかのプレイヤーの回答を待っています。'
+      : '不正解。ほかのプレイヤーの回答を待っています。';
+    await refreshMatchRoom();
+  } catch (e) {
+    document.getElementById('match-feedback').textContent = '回答できませんでした：' + e.message;
+    document.getElementById('match-answer').disabled = false;
+    document.getElementById('submit-match-answer').disabled = false;
+  } finally { matchSubmitting = false; }
+}
+async function leaveOnlineRoom() {
+  if (activeMatchRoom && rankingClient) {
+    const { error } = await rankingClient.rpc('leave_match_room', { p_room_id: activeMatchRoom.id });
+    if (error) {
+      matchStatus('退出できません：' + error.message);
+      return;
+    }
+  }
+  if (matchRealtimeChannel && rankingClient) await rankingClient.removeChannel(matchRealtimeChannel);
+  if (matchRefreshTimer) clearInterval(matchRefreshTimer);
+  matchRealtimeChannel = null; matchRefreshTimer = null;
+  activeMatchRoom = null; activeMatchRole = null; matchLastQuestionIndex = -1;
+  showScreen('online-screen');
+}
+document.getElementById('go-online')?.addEventListener('click', () => showScreen('online-screen'));
+document.getElementById('create-match-room')?.addEventListener('click', createOnlineRoom);
+document.getElementById('join-match-room')?.addEventListener('click', joinOnlineRoom);
+document.getElementById('random-match')?.addEventListener('click', findRandomOnlineMatch);
+document.getElementById('start-online-match')?.addEventListener('click', startOnlineMatch);
+document.getElementById('submit-match-answer')?.addEventListener('click', submitOnlineAnswer);
+document.getElementById('match-answer')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitOnlineAnswer(); });
+document.getElementById('leave-match-room')?.addEventListener('click', leaveOnlineRoom);
+document.getElementById('cancel-random-match')?.addEventListener('click', leaveOnlineRoom);
+document.getElementById('copy-match-code')?.addEventListener('click', async () => {
+  const code = activeMatchRoom?.code || document.getElementById('match-room-code-display').textContent;
+  try { await navigator.clipboard.writeText(code); matchStatus('ルームコードをコピーしました。'); }
+  catch (_) { matchStatus('コードを選択してコピーしてください：' + code); }
+});
